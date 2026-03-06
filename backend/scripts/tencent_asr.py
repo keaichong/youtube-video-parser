@@ -2,16 +2,16 @@ import os
 import json
 import time
 import base64
+import subprocess
 from tencentcloud.common import credential
 from tencentcloud.common.profile.client_profile import ClientProfile
 from tencentcloud.common.profile.http_profile import HttpProfile
 from tencentcloud.asr.v20190614 import asr_client, models
-from pydub import AudioSegment
 
 
 def extract_audio_from_video(video_path, audio_path):
     """
-    从视频文件中提取音频
+    从视频文件中提取音频（使用 ffmpeg）
 
     Args:
         video_path: 视频文件路径
@@ -23,17 +23,26 @@ def extract_audio_from_video(video_path, audio_path):
     try:
         print(f"正在从视频提取音频: {video_path}")
 
-        # 使用 pydub 提取音频
-        video = AudioSegment.from_file(video_path)
+        # 使用 ffmpeg 提取音频并转换为 16kHz 单声道 WAV
+        cmd = [
+            'ffmpeg',
+            '-i', video_path,
+            '-vn',  # 不处理视频
+            '-acodec', 'pcm_s16le',  # PCM 16-bit
+            '-ar', '16000',  # 16kHz 采样率
+            '-ac', '1',  # 单声道
+            '-y',  # 覆盖输出文件
+            audio_path
+        ]
 
-        # 转换为 16kHz 单声道 WAV (腾讯云 ASR 要求)
-        audio = video.set_frame_rate(16000).set_channels(1)
+        result = subprocess.run(cmd, capture_output=True, text=True)
 
-        # 导出为 WAV 格式
-        audio.export(audio_path, format="wav")
-
-        print(f"音频提取成功: {audio_path}")
-        return True
+        if result.returncode == 0:
+            print(f"音频提取成功: {audio_path}")
+            return True
+        else:
+            print(f"音频提取失败: {result.stderr}")
+            return False
 
     except Exception as e:
         print(f"音频提取失败: {str(e)}")
@@ -42,7 +51,7 @@ def extract_audio_from_video(video_path, audio_path):
 
 def split_audio(audio_path, chunk_duration_ms=60000):
     """
-    将音频文件分割成小块（腾讯云 ASR 有文件大小限制）
+    将音频文件分割成小块（使用 ffmpeg）
 
     Args:
         audio_path: 音频文件路径
@@ -52,29 +61,49 @@ def split_audio(audio_path, chunk_duration_ms=60000):
         list: 音频块文件路径列表
     """
     try:
-        audio = AudioSegment.from_wav(audio_path)
-        chunks = []
+        # 获取音频时长
+        cmd = [
+            'ffprobe',
+            '-v', 'error',
+            '-show_entries', 'format=duration',
+            '-of', 'default=noprint_wrappers=1:nokey=1',
+            audio_path
+        ]
 
-        # 计算需要分割的块数
-        total_duration = len(audio)
-        num_chunks = (total_duration + chunk_duration_ms - 1) // chunk_duration_ms
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        total_duration = float(result.stdout.strip()) * 1000  # 转换为毫秒
+
+        chunk_duration_sec = chunk_duration_ms / 1000
+        num_chunks = int((total_duration + chunk_duration_ms - 1) // chunk_duration_ms)
 
         print(f"音频总时长: {total_duration/1000:.2f} 秒，将分割为 {num_chunks} 块")
 
+        chunks = []
         base_path = audio_path.rsplit('.', 1)[0]
 
         for i in range(num_chunks):
-            start = i * chunk_duration_ms
-            end = min((i + 1) * chunk_duration_ms, total_duration)
-
-            chunk = audio[start:end]
+            start_time = i * chunk_duration_sec
             chunk_path = f"{base_path}_chunk_{i}.wav"
-            chunk.export(chunk_path, format="wav")
+
+            # 使用 ffmpeg 分割音频
+            cmd = [
+                'ffmpeg',
+                '-i', audio_path,
+                '-ss', str(start_time),
+                '-t', str(chunk_duration_sec),
+                '-acodec', 'copy',
+                '-y',
+                chunk_path
+            ]
+
+            subprocess.run(cmd, capture_output=True)
+
+            end_time = min((i + 1) * chunk_duration_sec, total_duration / 1000)
 
             chunks.append({
                 'path': chunk_path,
-                'start_time': start / 1000,  # 转换为秒
-                'end_time': end / 1000
+                'start_time': start_time,
+                'end_time': end_time
             })
 
         return chunks
