@@ -1,0 +1,7 @@
+flask==3.0.0
+flask-cors==4.0.0
+yt-dlp==2024.3.10
+pysrt==1.1.2
+python-dotenv==1.0.0
+openai==1.12.0
+httpx==0.26.0
