@@ -9,9 +9,11 @@ const taskId = route.params.taskId as string
 const selectedModel = ref<'hunyuan' | 'claude'>((route.query.model as 'hunyuan' | 'claude') || 'hunyuan')
 
 const videoRef = ref<HTMLVideoElement | null>(null)
+const iframeRef = ref<HTMLIFrameElement | null>(null)
 const currentTime = ref(0)
 const duration = ref(0)
 const isPlaying = ref(false)
+const platform = ref<'youtube' | 'bilibili' | 'unknown'>('unknown')
 
 const loading = ref(true)
 const analyzing = ref(false)
@@ -40,21 +42,80 @@ const checkTaskStatus = async () => {
         videoTitle.value = status.video_info.title
       }
 
-      videoUrl.value = getVideoUrl(taskId)
+      // 检测平台类型
+      if (status.video_info && status.video_info.url) {
+        const url = status.video_info.url
+        if (url.includes('bilibili.com')) {
+          platform.value = 'bilibili'
+          // 提取 Bilibili BV 号并构建嵌入 URL
+          const bvMatch = url.match(/BV[\w]+/)
+          if (bvMatch) {
+            videoUrl.value = `https://player.bilibili.com/player.html?bvid=${bvMatch[0]}&high_quality=1&danmaku=0`
+          }
+        } else if (url.includes('youtube.com') || url.includes('youtu.be')) {
+          platform.value = 'youtube'
+          // 提取 YouTube 视频 ID 并构建嵌入 URL
+          let videoId = ''
+          if (url.includes('youtube.com')) {
+            const match = url.match(/[?&]v=([^&]+)/)
+            videoId = match ? match[1] : ''
+          } else if (url.includes('youtu.be')) {
+            const match = url.match(/youtu\.be\/([^?]+)/)
+            videoId = match ? match[1] : ''
+          }
+          if (videoId) {
+            videoUrl.value = `https://www.youtube.com/embed/${videoId}`
+          }
+        } else {
+          // 其他情况使用原始 URL
+          videoUrl.value = status.video_info.url
+        }
+      } else {
+        videoUrl.value = getVideoUrl(taskId)
+      }
+
+      // 立即显示视频，不等待分析完成
       loading.value = false
 
-      // Start analyzing
-      await analyzeVideoContent()
-
-      // Load subtitles
+      // 立即加载字幕
       await loadSubtitles()
+
+      // 在后台异步分析，不阻塞视频显示
+      analyzeVideoContent()
     } else if (status.status === 'analyzed') {
       // 已经分析完成，直接加载数据
       if (status.video_info && status.video_info.title) {
         videoTitle.value = status.video_info.title
       }
 
-      videoUrl.value = getVideoUrl(taskId)
+      // 检测平台类型
+      if (status.video_info && status.video_info.url) {
+        const url = status.video_info.url
+        if (url.includes('bilibili.com')) {
+          platform.value = 'bilibili'
+          const bvMatch = url.match(/BV[\w]+/)
+          if (bvMatch) {
+            videoUrl.value = `https://player.bilibili.com/player.html?bvid=${bvMatch[0]}&high_quality=1&danmaku=0`
+          }
+        } else if (url.includes('youtube.com') || url.includes('youtu.be')) {
+          platform.value = 'youtube'
+          let videoId = ''
+          if (url.includes('youtube.com')) {
+            const match = url.match(/[?&]v=([^&]+)/)
+            videoId = match ? match[1] : ''
+          } else if (url.includes('youtu.be')) {
+            const match = url.match(/youtu\.be\/([^?]+)/)
+            videoId = match ? match[1] : ''
+          }
+          if (videoId) {
+            videoUrl.value = `https://www.youtube.com/embed/${videoId}`
+          }
+        } else {
+          videoUrl.value = status.video_info.url
+        }
+      } else {
+        videoUrl.value = getVideoUrl(taskId)
+      }
       loading.value = false
 
       // 直接从任务状态中获取章节数据
@@ -269,7 +330,20 @@ const goBack = () => {
         <div class="left-panel">
           <!-- Video section -->
           <div class="video-wrapper">
+            <!-- 使用 iframe 播放 YouTube/Bilibili -->
+            <iframe
+              v-if="platform === 'youtube' || platform === 'bilibili'"
+              ref="iframeRef"
+              :src="videoUrl"
+              class="video-player"
+              frameborder="0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+            ></iframe>
+
+            <!-- 使用 video 标签播放本地视频 -->
             <video
+              v-else
               ref="videoRef"
               :src="videoUrl"
               controls
@@ -281,7 +355,7 @@ const goBack = () => {
             ></video>
 
             <!-- Custom progress bar -->
-            <div class="progress-bar">
+            <div v-if="platform === 'unknown'" class="progress-bar">
               <div class="progress-fill" :style="{ width: progressPercentage + '%' }"></div>
             </div>
           </div>
@@ -563,13 +637,14 @@ const goBack = () => {
 
 /* Video section */
 .video-wrapper {
-  flex: 1;
+  flex: 3;
   background: #000000;
   border-radius: 12px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  position: relative;
 }
 
 .video-player {
@@ -578,13 +653,18 @@ const goBack = () => {
   display: block;
   background: #000000;
   object-fit: contain;
+  border: none;
 }
 
 .progress-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
   height: 4px;
   background: rgba(255, 255, 255, 0.1);
-  border-radius: 2px;
-  overflow: hidden;
+  pointer-events: none;
+  z-index: 10;
 }
 
 .progress-fill {
@@ -637,7 +717,7 @@ const goBack = () => {
 }
 
 .chapters-panel {
-  flex: 1;
+  flex: 2;
 }
 
 .transcript-panel {

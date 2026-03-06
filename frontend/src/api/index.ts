@@ -33,11 +33,23 @@ export interface SubtitleCue {
   text: string
 }
 
+export interface VideoInfo {
+  title: string
+  duration: number
+  uploader: string
+  description: string
+  thumbnail: string
+  url: string
+}
+
 export interface TaskStatus {
-  status: 'processing' | 'completed' | 'failed'
+  status: 'processing' | 'completed' | 'failed' | 'analyzed'
   message?: string
   video_path?: string
   subtitle_path?: string
+  video_info?: VideoInfo
+  analysis?: Chapter[]
+  model_type?: string
 }
 
 export const parseVideo = (url: string) => {
