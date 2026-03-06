@@ -277,12 +277,12 @@ const handleKeyPress = (e: KeyboardEvent) => {
 }
 
 .platform-text.youtube {
-  color: #ff0000;
+  color: #FF0000;
   animation: glowYouTube 3s ease-in-out infinite;
 }
 
 .platform-text.bilibili {
-  color: #00a1d6;
+  color: #FB7299;
   animation: glowBilibili 3s ease-in-out infinite 1.5s;
 }
 
@@ -304,15 +304,15 @@ const handleKeyPress = (e: KeyboardEvent) => {
 @keyframes glowBilibili {
   0%, 100% {
     text-shadow:
-      0 0 10px rgba(0, 161, 214, 0.5),
-      0 0 20px rgba(0, 161, 214, 0.3),
-      0 0 30px rgba(0, 161, 214, 0.2);
+      0 0 10px rgba(251, 114, 153, 0.5),
+      0 0 20px rgba(251, 114, 153, 0.3),
+      0 0 30px rgba(251, 114, 153, 0.2);
   }
   50% {
     text-shadow:
-      0 0 20px rgba(0, 161, 214, 0.8),
-      0 0 40px rgba(0, 161, 214, 0.5),
-      0 0 60px rgba(0, 161, 214, 0.3);
+      0 0 20px rgba(251, 114, 153, 0.8),
+      0 0 40px rgba(251, 114, 153, 0.5),
+      0 0 60px rgba(251, 114, 153, 0.3);
   }
 }
 
