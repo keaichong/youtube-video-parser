@@ -50,7 +50,6 @@ def download_video(url, output_folder, task_id, tencent_secret_id=None, tencent_
 
         # yt-dlp 基础配置选项
         ydl_opts = {
-            'format': 'best[ext=mp4]',
             'outtmpl': os.path.join(output_folder, f"{task_id}.%(ext)s"),
             'writesubtitles': True,
             'writeautomaticsub': True,
@@ -63,6 +62,7 @@ def download_video(url, output_folder, task_id, tencent_secret_id=None, tencent_
 
         # 根据平台添加特定配置
         if platform == 'youtube':
+            ydl_opts['format'] = 'best[ext=mp4]'
             ydl_opts['extractor_args'] = {
                 'youtube': {
                     'player_client': ['android', 'web'],
@@ -70,8 +70,8 @@ def download_video(url, output_folder, task_id, tencent_secret_id=None, tencent_
                 }
             }
         elif platform == 'bilibili':
-            # Bilibili 不需要特殊配置，yt-dlp 原生支持
-            pass
+            # Bilibili 需要合并音视频流
+            ydl_opts['format'] = 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best'
 
         # 下载视频和字幕
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
