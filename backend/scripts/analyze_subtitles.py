@@ -116,8 +116,6 @@ def analyze_with_claude(subtitle_path, model_type='hunyuan'):
       "title": "章节标题（10-20字）",
       "start_time": "00:00",
       "end_time": "03:15",
-      "start_seconds": 0,
-      "end_seconds": 195,
       "summary": "章节内容摘要（50-100字）",
       "keywords": ["关键词1", "关键词2", "关键词3"]
     }}
@@ -129,11 +127,10 @@ def analyze_with_claude(subtitle_path, model_type='hunyuan'):
 2. 章节数量控制在 10 个以内
 3. 每个章节应该有清晰的主题
 4. 时间戳格式为 MM:SS 或 HH:MM:SS
-5. start_seconds 和 end_seconds 是秒数（整数）
-6. 提供简洁的章节摘要（50-100字）
-7. 提取 3-5 个核心关键词
-8. 确保所有视频内容都被覆盖，无遗漏
-9. 只返回 JSON 格式，不要其他说明文字"""
+5. 提供简洁的章节摘要（50-100字）
+6. 提取 3-5 个核心关键词
+7. 确保所有视频内容都被覆盖，无遗漏
+8. 只返回 JSON 格式，不要其他说明文字"""
 
         # 调用 AI API
         response = client.chat.completions.create(
@@ -151,6 +148,11 @@ def analyze_with_claude(subtitle_path, model_type='hunyuan'):
         if json_match:
             chapters_data = json.loads(json_match.group())
             chapters = chapters_data.get('chapters', [])
+
+            # 转换时间字符串为秒数
+            for chapter in chapters:
+                chapter['start_seconds'] = time_to_seconds(chapter['start_time'])
+                chapter['end_seconds'] = time_to_seconds(chapter['end_time'])
         else:
             return {
                 'success': False,
@@ -167,3 +169,27 @@ def analyze_with_claude(subtitle_path, model_type='hunyuan'):
             'success': False,
             'error': f'分析失败: {str(e)}'
         }
+
+
+def time_to_seconds(time_str):
+    """
+    将时间字符串转换为秒数
+
+    Args:
+        time_str: 时间字符串，格式为 MM:SS 或 HH:MM:SS
+
+    Returns:
+        int: 秒数
+    """
+    try:
+        parts = time_str.split(':')
+        if len(parts) == 2:  # MM:SS
+            minutes, seconds = map(int, parts)
+            return minutes * 60 + seconds
+        elif len(parts) == 3:  # HH:MM:SS
+            hours, minutes, seconds = map(int, parts)
+            return hours * 3600 + minutes * 60 + seconds
+        else:
+            return 0
+    except:
+        return 0

@@ -237,31 +237,70 @@ const goBack = () => {
         </div>
       </header>
 
-      <!-- Video section -->
-      <div class="video-section">
-        <div class="video-wrapper">
-          <video
-            ref="videoRef"
-            :src="videoUrl"
-            controls
-            @timeupdate="handleTimeUpdate"
-            @loadedmetadata="handleLoadedMetadata"
-            @play="handlePlay"
-            @pause="handlePause"
-            class="video-player"
-          ></video>
-
-          <!-- Custom progress bar -->
-          <div class="progress-bar">
-            <div class="progress-fill" :style="{ width: progressPercentage + '%' }"></div>
-          </div>
-        </div>
-      </div>
-
       <!-- Content section -->
       <div class="content-section">
-        <!-- Chapters -->
-        <div class="chapters-panel">
+        <!-- Left side: Video + Chapters -->
+        <div class="left-panel">
+          <!-- Video section -->
+          <div class="video-wrapper">
+            <video
+              ref="videoRef"
+              :src="videoUrl"
+              controls
+              @timeupdate="handleTimeUpdate"
+              @loadedmetadata="handleLoadedMetadata"
+              @play="handlePlay"
+              @pause="handlePause"
+              class="video-player"
+            ></video>
+
+            <!-- Custom progress bar -->
+            <div class="progress-bar">
+              <div class="progress-fill" :style="{ width: progressPercentage + '%' }"></div>
+            </div>
+          </div>
+
+          <!-- Chapters -->
+          <div class="chapters-panel">
+            <div class="panel-header">
+              <h2>
+                <svg class="panel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+                章节导航
+              </h2>
+              <span class="chapter-count">{{ chapters.length }} 个章节</span>
+            </div>
+
+            <div ref="chapterListRef" class="chapter-list">
+              <div
+                v-for="(chapter, index) in chapters"
+                :key="index"
+                :class="['chapter-item', { active: index === activeChapterIndex }]"
+                @click="jumpToChapter(chapter)"
+              >
+                <div class="chapter-number">{{ index + 1 }}</div>
+                <div class="chapter-content">
+                  <h3 class="chapter-title">{{ chapter.title }}</h3>
+                  <p class="chapter-time">{{ chapter.start_time }} - {{ chapter.end_time }}</p>
+                  <p class="chapter-summary">{{ chapter.summary }}</p>
+                  <div class="chapter-keywords">
+                    <span v-for="keyword in chapter.keywords" :key="keyword" class="keyword-tag">
+                      {{ keyword }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="chapters.length === 0 && !analyzing" class="empty-state">
+                <p>暂无章节信息</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right side: Transcript + Chat -->
+        <div class="right-panel">
           <div class="panel-header">
             <h2>
               <svg class="panel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
@@ -298,31 +337,50 @@ const goBack = () => {
           </div>
         </div>
 
-        <!-- Transcript -->
-        <div class="transcript-panel">
-          <div class="panel-header">
-            <h2>
-              <svg class="panel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              逐字稿
-            </h2>
-            <span class="subtitle-count">{{ subtitles.length }} 条</span>
-          </div>
-
-          <div ref="transcriptRef" class="transcript-list">
-            <div
-              v-for="(subtitle, index) in subtitles"
-              :key="index"
-              :class="['subtitle-item', { active: index === activeSubtitleIndex }]"
-              @click="jumpToSubtitle(subtitle)"
-            >
-              <span class="subtitle-time">{{ formatTime(subtitle.start) }}</span>
-              <p class="subtitle-text">{{ subtitle.text }}</p>
+        <!-- Right side: Transcript + Chat -->
+        <div class="right-panel">
+          <!-- Transcript -->
+          <div class="transcript-panel">
+            <div class="panel-header">
+              <h2>
+                <svg class="panel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                逐字稿
+              </h2>
+              <span class="subtitle-count">{{ subtitles.length }} 条</span>
             </div>
 
-            <div v-if="subtitles.length === 0" class="empty-state">
-              <p>暂无字幕信息</p>
+            <div ref="transcriptRef" class="transcript-list">
+              <div
+                v-for="(subtitle, index) in subtitles"
+                :key="index"
+                :class="['subtitle-item', { active: index === activeSubtitleIndex }]"
+                @click="jumpToSubtitle(subtitle)"
+              >
+                <span class="subtitle-time">{{ formatTime(subtitle.start) }}</span>
+                <p class="subtitle-text">{{ subtitle.text }}</p>
+              </div>
+
+              <div v-if="subtitles.length === 0" class="empty-state">
+                <p>暂无字幕信息</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chat panel - placeholder for now -->
+          <div class="chat-panel">
+            <div class="panel-header">
+              <h2>
+                <svg class="panel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                </svg>
+                AI 对话
+              </h2>
+            </div>
+
+            <div class="chat-content">
+              <p class="chat-placeholder">对话功能开发中...</p>
             </div>
           </div>
         </div>
@@ -516,27 +574,23 @@ const goBack = () => {
 }
 
 /* Video section */
-.video-section {
-  padding: 1.5rem 2rem;
-  background: #000000;
-}
-
 .video-wrapper {
-  max-width: 900px;
-  margin: 0 auto;
-  position: relative;
+  background: #000000;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 1rem;
 }
 
 .video-player {
   width: 100%;
-  border-radius: 12px;
+  display: block;
   background: #000000;
 }
 
 .progress-bar {
   height: 4px;
   background: rgba(255, 255, 255, 0.1);
-  margin-top: 1rem;
+  margin-top: 0.5rem;
   border-radius: 2px;
   overflow: hidden;
 }
@@ -551,16 +605,35 @@ const goBack = () => {
 .content-section {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2rem;
-  padding: 2rem;
+  gap: 1.5rem;
+  padding: 1.5rem;
   flex: 1;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Left panel: Video + Chapters */
+.left-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Right panel: Transcript + Chat */
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
   overflow: hidden;
   min-height: 0;
 }
 
 /* Panels */
 .chapters-panel,
-.transcript-panel {
+.transcript-panel,
+.chat-panel {
   background: rgba(255, 255, 255, 0.03);
   backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -569,7 +642,19 @@ const goBack = () => {
   flex-direction: column;
   overflow: hidden;
   min-height: 0;
-  height: 100%;
+}
+
+.chapters-panel {
+  flex: 1;
+}
+
+.transcript-panel {
+  flex: 2;
+}
+
+.chat-panel {
+  flex: 1;
+  min-height: 250px;
 }
 
 .panel-header {
@@ -744,6 +829,21 @@ const goBack = () => {
   color: rgba(255, 255, 255, 0.4);
 }
 
+/* Chat panel */
+.chat-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.chat-placeholder {
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
 /* Scrollbar */
 .chapter-list::-webkit-scrollbar,
 .transcript-list::-webkit-scrollbar {
@@ -766,14 +866,15 @@ const goBack = () => {
   .content-section {
     grid-template-columns: 1fr;
   }
+
+  .left-panel,
+  .right-panel {
+    min-height: 400px;
+  }
 }
 
 @media (max-width: 768px) {
   .player-header {
-    padding: 1rem;
-  }
-
-  .video-section {
     padding: 1rem;
   }
 
