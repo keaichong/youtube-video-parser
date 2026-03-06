@@ -4,7 +4,7 @@ import os
 import uuid
 import json
 from dotenv import load_dotenv
-from scripts.download_video import download_youtube_video
+from scripts.download_video import download_video
 from scripts.analyze_subtitles import analyze_with_claude
 
 load_dotenv()
@@ -22,13 +22,13 @@ tasks = {}
 
 @app.route('/api/parse', methods=['POST'])
 def parse_video():
-    """接收 YouTube URL，下载视频和字幕"""
+    """接收视频 URL（YouTube 或 Bilibili），下载视频和字幕"""
     try:
         data = request.get_json()
-        youtube_url = data.get('url')
+        video_url = data.get('url')
 
-        if not youtube_url:
-            return jsonify({'error': '缺少 YouTube URL'}), 400
+        if not video_url:
+            return jsonify({'error': '缺少视频 URL'}), 400
 
         # 生成唯一任务 ID
         task_id = str(uuid.uuid4())
@@ -44,8 +44,8 @@ def parse_video():
         tencent_secret_key = os.getenv('TENCENT_SECRET_KEY')
 
         # 异步下载视频和字幕（这里简化为同步）
-        result = download_youtube_video(
-            youtube_url,
+        result = download_video(
+            video_url,
             DOWNLOAD_FOLDER,
             task_id,
             tencent_secret_id,

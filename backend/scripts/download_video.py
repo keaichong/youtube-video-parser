@@ -1,14 +1,33 @@
 import yt_dlp
 import os
+import re
 from .tencent_asr import process_video_with_asr
 
 
-def download_youtube_video(url, output_folder, task_id, tencent_secret_id=None, tencent_secret_key=None):
+def detect_platform(url):
     """
-    使用 yt-dlp 下载 YouTube 视频和字幕
+    检测视频平台类型
 
     Args:
-        url: YouTube 视频 URL
+        url: 视频 URL
+
+    Returns:
+        str: 'youtube', 'bilibili', 或 'unknown'
+    """
+    if re.search(r'(youtube\.com|youtu\.be)', url):
+        return 'youtube'
+    elif re.search(r'bilibili\.com', url):
+        return 'bilibili'
+    else:
+        return 'unknown'
+
+
+def download_video(url, output_folder, task_id, tencent_secret_id=None, tencent_secret_key=None):
+    """
+    使用 yt-dlp 下载视频和字幕（支持 YouTube 和 Bilibili）
+
+    Args:
+        url: 视频 URL（YouTube 或 Bilibili）
         output_folder: 输出文件夹路径
         task_id: 任务唯一标识符
         tencent_secret_id: 腾讯云 SecretId（可选，用于 ASR）
@@ -18,6 +37,10 @@ def download_youtube_video(url, output_folder, task_id, tencent_secret_id=None, 
         dict: 包含下载结果的字典
     """
     try:
+        # 检测视频平台
+        platform = detect_platform(url)
+        print(f"检测到视频平台: {platform}")
+
         # 设置输出文件名
         video_filename = f"{task_id}.mp4"
         subtitle_filename = f"{task_id}.srt"
@@ -25,7 +48,7 @@ def download_youtube_video(url, output_folder, task_id, tencent_secret_id=None, 
         video_path = os.path.join(output_folder, video_filename)
         subtitle_path = os.path.join(output_folder, subtitle_filename)
 
-        # yt-dlp 配置选项
+        # yt-dlp 基础配置选项
         ydl_opts = {
             'format': 'best[ext=mp4]',
             'outtmpl': os.path.join(output_folder, f"{task_id}.%(ext)s"),
@@ -36,14 +59,19 @@ def download_youtube_video(url, output_folder, task_id, tencent_secret_id=None, 
             'skip_download': False,
             'quiet': False,
             'no_warnings': False,
-            # 添加更多选项来绕过检测
-            'extractor_args': {
+        }
+
+        # 根据平台添加特定配置
+        if platform == 'youtube':
+            ydl_opts['extractor_args'] = {
                 'youtube': {
                     'player_client': ['android', 'web'],
                     'player_skip': ['webpage', 'configs'],
                 }
-            },
-        }
+            }
+        elif platform == 'bilibili':
+            # Bilibili 不需要特殊配置，yt-dlp 原生支持
+            pass
 
         # 下载视频和字幕
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -59,14 +87,21 @@ def download_youtube_video(url, output_folder, task_id, tencent_secret_id=None, 
 
         # 查找下载的字幕文件
         subtitle_found = False
-        for lang in ['zh-Hans', 'zh-CN', 'zh', 'en']:
-            possible_subtitle = os.path.join(output_folder, f"{task_id}.{lang}.srt")
-            if os.path.exists(possible_subtitle):
-                # 重命名为统一的字幕文件名
-                if possible_subtitle != subtitle_path:
-                    os.rename(possible_subtitle, subtitle_path)
-                subtitle_found = True
-                break
+
+        # Bilibili 通常没有传统字幕，只有弹幕
+        if platform == 'bilibili':
+            print("Bilibili 视频通常没有传统字幕，将使用 ASR 生成字幕")
+        else:
+            # 尝试查找 YouTube 字幕
+            for lang in ['zh-Hans', 'zh-CN', 'zh', 'en']:
+                possible_subtitle = os.path.join(output_folder, f"{task_id}.{lang}.srt")
+                if os.path.exists(possible_subtitle):
+                    # 重命名为统一的字幕文件名
+                    if possible_subtitle != subtitle_path:
+                        os.rename(possible_subtitle, subtitle_path)
+                    subtitle_found = True
+                    print(f"找到字幕文件: {lang}")
+                    break
 
         # 如果没有找到字幕，尝试使用腾讯云 ASR
         if not subtitle_found:
