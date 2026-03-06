@@ -5,6 +5,7 @@ import { parseVideo } from '../api'
 
 const router = useRouter()
 const youtubeUrl = ref('')
+const selectedModel = ref<'hunyuan' | 'claude'>('hunyuan')
 const loading = ref(false)
 const error = ref('')
 
@@ -28,8 +29,8 @@ const handleParse = async () => {
     const response = await parseVideo(youtubeUrl.value)
     const taskId = response.data.task_id
 
-    // Navigate to player page
-    router.push(`/player/${taskId}`)
+    // Navigate to player page with selected model
+    router.push(`/player/${taskId}?model=${selectedModel.value}`)
   } catch (err: any) {
     error.value = err.response?.data?.error || '解析失败，请重试'
     loading.value = false
@@ -64,6 +65,33 @@ const handleKeyPress = (e: KeyboardEvent) => {
 
       <!-- Input section -->
       <div class="input-section">
+        <!-- Model selector -->
+        <div class="model-selector-home">
+          <label class="model-label">选择 AI 模型：</label>
+          <div class="model-options">
+            <button
+              @click="selectedModel = 'hunyuan'"
+              :class="['model-option', { active: selectedModel === 'hunyuan' }]"
+              :disabled="loading"
+            >
+              <svg class="model-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+              </svg>
+              混元 AI
+            </button>
+            <button
+              @click="selectedModel = 'claude'"
+              :class="['model-option', { active: selectedModel === 'claude' }]"
+              :disabled="loading"
+            >
+              <svg class="model-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              Claude AI
+            </button>
+          </div>
+        </div>
+
         <div class="input-wrapper">
           <input
             v-model="youtubeUrl"
@@ -268,6 +296,64 @@ const handleKeyPress = (e: KeyboardEvent) => {
   margin-bottom: 4rem;
   animation: fadeInUp 1s ease 0.8s both;
 }
+
+/* Model selector */
+.model-selector-home {
+  margin-bottom: 2rem;
+  text-align: center;
+}
+
+.model-label {
+  display: block;
+  font-size: 1rem;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 1rem;
+  font-weight: 500;
+}
+
+.model-options {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+}
+
+.model-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.model-option:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(139, 92, 246, 0.5);
+  transform: translateY(-2px);
+}
+
+.model-option.active {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(59, 130, 246, 0.2) 100%);
+  border-color: #8b5cf6;
+  color: #ffffff;
+}
+
+.model-option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.model-icon {
+  width: 20px;
+  height: 20px;
+}
+
 
 .input-wrapper {
   display: flex;

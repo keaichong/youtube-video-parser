@@ -6,6 +6,7 @@ import { getTaskStatus, analyzeVideo, getVideoUrl, getSubtitles, type Chapter, t
 const route = useRoute()
 const router = useRouter()
 const taskId = route.params.taskId as string
+const selectedModel = ref<'hunyuan' | 'claude'>((route.query.model as 'hunyuan' | 'claude') || 'hunyuan')
 
 const videoRef = ref<HTMLVideoElement | null>(null)
 const currentTime = ref(0)
@@ -15,7 +16,6 @@ const isPlaying = ref(false)
 const loading = ref(true)
 const analyzing = ref(false)
 const error = ref('')
-const selectedModel = ref<'hunyuan' | 'claude'>('hunyuan')
 
 const videoUrl = ref('')
 const chapters = ref<Chapter[]>([])
@@ -231,13 +231,9 @@ const goBack = () => {
             <span class="pulse"></span>
             AI 分析中...
           </span>
-        </div>
-        <div class="model-selector">
-          <label>AI 模型：</label>
-          <select v-model="selectedModel" :disabled="analyzing" class="model-select">
-            <option value="hunyuan">混元 AI</option>
-            <option value="claude">Claude AI</option>
-          </select>
+          <span v-else class="model-badge">
+            {{ selectedModel === 'hunyuan' ? '混元 AI' : 'Claude AI' }}
+          </span>
         </div>
       </header>
 
@@ -494,6 +490,18 @@ const goBack = () => {
   color: #a78bfa;
 }
 
+.model-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(59, 130, 246, 0.2);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  border-radius: 20px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8rem;
+  color: #60a5fa;
+}
+
 .pulse {
   width: 8px;
   height: 8px;
@@ -505,46 +513,6 @@ const goBack = () => {
 @keyframes pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.5; transform: scale(0.8); }
-}
-
-/* Model selector */
-.model-selector {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-left: auto;
-}
-
-.model-selector label {
-  font-size: 0.9rem;
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.model-select {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  padding: 0.5rem 1rem;
-  color: #ffffff;
-  font-size: 0.9rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  outline: none;
-}
-
-.model-select:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(139, 92, 246, 0.5);
-}
-
-.model-select:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.model-select option {
-  background: #1a1f3a;
-  color: #ffffff;
 }
 
 /* Video section */
