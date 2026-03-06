@@ -68,7 +68,7 @@ def download_video(url, output_folder, task_id, tencent_secret_id=None, tencent_
             'outtmpl': os.path.join(output_folder, f"{task_id}.%(ext)s"),
             'writesubtitles': True,
             'writeautomaticsub': True,
-            'subtitleslangs': ['zh-Hans', 'zh-CN', 'zh', 'en'],
+            'subtitleslangs': ['ai-zh', 'zh-Hans', 'zh-CN', 'zh', 'en'],  # Bilibili AI 字幕优先
             'subtitlesformat': 'srt',
             'skip_download': True,  # 默认不下载视频，只下载字幕
             'quiet': False,
@@ -89,26 +89,10 @@ def download_video(url, output_folder, task_id, tencent_secret_id=None, tencent_
             ydl_opts['format'] = 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best'
 
             # 加载 Bilibili 认证信息
-            auth_config = load_auth_config()
-            bilibili_auth = auth_config.get('bilibili', {})
-
-            if bilibili_auth.get('SESSDATA'):
-                # 使用 cookies 认证
-                ydl_opts['cookiefile'] = None  # 不使用文件
-                # 直接设置 cookies
-                import http.cookiejar
-                cookie_jar = http.cookiejar.CookieJar()
-                cookie = http.cookiejar.Cookie(
-                    version=0, name='SESSDATA', value=bilibili_auth['SESSDATA'],
-                    port=None, port_specified=False,
-                    domain='.bilibili.com', domain_specified=True, domain_initial_dot=True,
-                    path='/', path_specified=True,
-                    secure=False, expires=None, discard=True,
-                    comment=None, comment_url=None, rest={}, rfc2109=False
-                )
-                cookie_jar.set_cookie(cookie)
-                ydl_opts['cookiejar'] = cookie_jar
-                print("使用 Bilibili SESSDATA 认证")
+            cookies_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'config', 'bilibili_cookies.txt')
+            if os.path.exists(cookies_file):
+                ydl_opts['cookiefile'] = cookies_file
+                print("使用 Bilibili cookies 文件认证")
 
         # 第一步：先尝试只下载字幕
         print("尝试下载字幕...")
@@ -127,20 +111,16 @@ def download_video(url, output_folder, task_id, tencent_secret_id=None, tencent_
         # 查找下载的字幕文件
         subtitle_found = False
 
-        # Bilibili 通常没有传统字幕，只有弹幕
-        if platform == 'bilibili':
-            print("Bilibili 视频通常没有传统字幕")
-        else:
-            # 尝试查找 YouTube 字幕
-            for lang in ['zh-Hans', 'zh-CN', 'zh', 'en']:
-                possible_subtitle = os.path.join(output_folder, f"{task_id}.{lang}.srt")
-                if os.path.exists(possible_subtitle):
-                    # 重命名为统一的字幕文件名
-                    if possible_subtitle != subtitle_path:
-                        os.rename(possible_subtitle, subtitle_path)
-                    subtitle_found = True
-                    print(f"找到字幕文件: {lang}")
-                    break
+        # 尝试查找字幕（包括 Bilibili AI 字幕）
+        for lang in ['ai-zh', 'zh-Hans', 'zh-CN', 'zh', 'en']:
+            possible_subtitle = os.path.join(output_folder, f"{task_id}.{lang}.srt")
+            if os.path.exists(possible_subtitle):
+                # 重命名为统一的字幕文件名
+                if possible_subtitle != subtitle_path:
+                    os.rename(possible_subtitle, subtitle_path)
+                subtitle_found = True
+                print(f"找到字幕文件: {lang}")
+                break
 
         # 如果没有找到字幕，需要下载视频并使用 ASR
         if not subtitle_found:
