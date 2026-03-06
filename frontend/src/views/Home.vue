@@ -57,7 +57,11 @@ const handleKeyPress = (e: KeyboardEvent) => {
       <!-- Header with dramatic typography -->
       <div class="header">
         <h1 class="title">
-          <span class="title-line">视频</span>
+          <span class="title-line">
+            <span class="platform-text youtube">YouTube</span>
+            <span class="separator">&</span>
+            <span class="platform-text bilibili">Bilibili</span>
+          </span>
           <span class="title-line accent">智能解析</span>
         </h1>
         <p class="subtitle">
@@ -164,7 +168,7 @@ const handleKeyPress = (e: KeyboardEvent) => {
 </template>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600&family=Orbitron:wght@700;900&display=swap');
 
 .home-container {
   min-height: 100vh;
@@ -239,10 +243,10 @@ const handleKeyPress = (e: KeyboardEvent) => {
 }
 
 .title {
-  font-family: 'Playfair Display', serif;
-  font-size: clamp(3rem, 8vw, 6rem);
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(2.5rem, 7vw, 5rem);
   font-weight: 900;
-  line-height: 1.1;
+  line-height: 1.2;
   margin: 0 0 1.5rem 0;
   display: flex;
   flex-direction: column;
@@ -251,13 +255,77 @@ const handleKeyPress = (e: KeyboardEvent) => {
 
 .title-line {
   display: block;
-  color: #ffffff;
   animation: titleSlide 1s ease;
   animation-fill-mode: both;
 }
 
 .title-line:first-child {
   animation-delay: 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.platform-text {
+  position: relative;
+  display: inline-block;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-shadow: 0 0 20px currentColor;
+}
+
+.platform-text.youtube {
+  color: #ff0000;
+  animation: glowYouTube 3s ease-in-out infinite;
+}
+
+.platform-text.bilibili {
+  color: #00a1d6;
+  animation: glowBilibili 3s ease-in-out infinite 1.5s;
+}
+
+@keyframes glowYouTube {
+  0%, 100% {
+    text-shadow:
+      0 0 10px rgba(255, 0, 0, 0.5),
+      0 0 20px rgba(255, 0, 0, 0.3),
+      0 0 30px rgba(255, 0, 0, 0.2);
+  }
+  50% {
+    text-shadow:
+      0 0 20px rgba(255, 0, 0, 0.8),
+      0 0 40px rgba(255, 0, 0, 0.5),
+      0 0 60px rgba(255, 0, 0, 0.3);
+  }
+}
+
+@keyframes glowBilibili {
+  0%, 100% {
+    text-shadow:
+      0 0 10px rgba(0, 161, 214, 0.5),
+      0 0 20px rgba(0, 161, 214, 0.3),
+      0 0 30px rgba(0, 161, 214, 0.2);
+  }
+  50% {
+    text-shadow:
+      0 0 20px rgba(0, 161, 214, 0.8),
+      0 0 40px rgba(0, 161, 214, 0.5),
+      0 0 60px rgba(0, 161, 214, 0.3);
+  }
+}
+
+.separator {
+  color: rgba(255, 255, 255, 0.5);
+  font-weight: 700;
+  font-size: 0.8em;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.1); }
 }
 
 .title-line.accent {
@@ -266,6 +334,26 @@ const handleKeyPress = (e: KeyboardEvent) => {
   -webkit-text-fill-color: transparent;
   background-clip: text;
   animation-delay: 0.4s;
+  position: relative;
+}
+
+.title-line.accent::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 120%;
+  height: 120%;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(59, 130, 246, 0.2) 100%);
+  filter: blur(30px);
+  z-index: -1;
+  animation: accentGlow 3s ease-in-out infinite;
+}
+
+@keyframes accentGlow {
+  0%, 100% { opacity: 0.3; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 0.6; transform: translate(-50%, -50%) scale(1.1); }
 }
 
 @keyframes titleSlide {
