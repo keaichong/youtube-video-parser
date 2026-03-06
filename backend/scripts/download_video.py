@@ -36,6 +36,13 @@ def download_youtube_video(url, output_folder, task_id, tencent_secret_id=None, 
             'skip_download': False,
             'quiet': False,
             'no_warnings': False,
+            # 添加更多选项来绕过检测
+            'extractor_args': {
+                'youtube': {
+                    'player_client': ['android', 'web'],
+                    'player_skip': ['webpage', 'configs'],
+                }
+            },
         }
 
         # 下载视频和字幕
