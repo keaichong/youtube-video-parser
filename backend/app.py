@@ -39,8 +39,18 @@ def parse_video():
             'message': '正在下载视频和字幕...'
         }
 
+        # 获取腾讯云 ASR 凭证（可选）
+        tencent_secret_id = os.getenv('TENCENT_SECRET_ID')
+        tencent_secret_key = os.getenv('TENCENT_SECRET_KEY')
+
         # 异步下载视频和字幕（这里简化为同步）
-        result = download_youtube_video(youtube_url, DOWNLOAD_FOLDER, task_id)
+        result = download_youtube_video(
+            youtube_url,
+            DOWNLOAD_FOLDER,
+            task_id,
+            tencent_secret_id,
+            tencent_secret_key
+        )
 
         if result['success']:
             tasks[task_id] = {

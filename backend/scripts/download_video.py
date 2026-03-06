@@ -1,8 +1,9 @@
 import yt_dlp
 import os
+from .tencent_asr import process_video_with_asr
 
 
-def download_youtube_video(url, output_folder, task_id):
+def download_youtube_video(url, output_folder, task_id, tencent_secret_id=None, tencent_secret_key=None):
     """
     使用 yt-dlp 下载 YouTube 视频和字幕
 
@@ -10,6 +11,8 @@ def download_youtube_video(url, output_folder, task_id):
         url: YouTube 视频 URL
         output_folder: 输出文件夹路径
         task_id: 任务唯一标识符
+        tencent_secret_id: 腾讯云 SecretId（可选，用于 ASR）
+        tencent_secret_key: 腾讯云 SecretKey（可选，用于 ASR）
 
     Returns:
         dict: 包含下载结果的字典
@@ -59,11 +62,32 @@ def download_youtube_video(url, output_folder, task_id):
                 subtitle_found = True
                 break
 
+        # 如果没有找到字幕，尝试使用腾讯云 ASR
         if not subtitle_found:
-            return {
-                'success': False,
-                'error': '未找到字幕文件，请确保视频有可用字幕'
-            }
+            print("未找到字幕文件，尝试使用腾讯云 ASR 生成字幕...")
+
+            if not tencent_secret_id or not tencent_secret_key:
+                return {
+                    'success': False,
+                    'error': '未找到字幕文件，且未配置腾讯云 ASR（需要 TENCENT_SECRET_ID 和 TENCENT_SECRET_KEY）'
+                }
+
+            # 使用 ASR 生成字幕
+            asr_result = process_video_with_asr(
+                video_path,
+                task_id,
+                tencent_secret_id,
+                tencent_secret_key
+            )
+
+            if not asr_result['success']:
+                return {
+                    'success': False,
+                    'error': f"ASR 生成字幕失败: {asr_result.get('error', '未知错误')}"
+                }
+
+            subtitle_path = asr_result['subtitle_path']
+            print(f"ASR 字幕生成成功: {subtitle_path}")
 
         return {
             'success': True,
