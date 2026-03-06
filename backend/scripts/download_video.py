@@ -33,6 +33,7 @@ def download_youtube_video(url, output_folder, task_id):
             'skip_download': False,
             'quiet': False,
             'no_warnings': False,
+            'cookiesfrombrowser': ('chrome',),  # 使用 Chrome 浏览器的 cookies
         }
 
         # 下载视频和字幕
