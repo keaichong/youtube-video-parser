@@ -36,7 +36,6 @@ def download_youtube_video(url, output_folder, task_id, tencent_secret_id=None, 
             'skip_download': False,
             'quiet': False,
             'no_warnings': False,
-            'cookiesfrombrowser': ('edge',),  # 使用 Edge 浏览器的 cookies
         }
 
         # 下载视频和字幕
