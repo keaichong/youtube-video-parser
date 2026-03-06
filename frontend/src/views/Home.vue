@@ -11,14 +11,16 @@ const error = ref('')
 
 const handleParse = async () => {
   if (!youtubeUrl.value.trim()) {
-    error.value = '请输入 YouTube 链接'
+    error.value = '请输入视频链接'
     return
   }
 
-  // Basic YouTube URL validation
+  // YouTube and Bilibili URL validation
   const youtubeRegex = /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\/.+/
-  if (!youtubeRegex.test(youtubeUrl.value)) {
-    error.value = '请输入有效的 YouTube 链接'
+  const bilibiliRegex = /^(https?:\/\/)?(www\.)?bilibili\.com\/video\/.+/
+
+  if (!youtubeRegex.test(youtubeUrl.value) && !bilibiliRegex.test(youtubeUrl.value)) {
+    error.value = '请输入有效的 YouTube 或 Bilibili 链接'
     return
   }
 
@@ -55,7 +57,7 @@ const handleKeyPress = (e: KeyboardEvent) => {
       <!-- Header with dramatic typography -->
       <div class="header">
         <h1 class="title">
-          <span class="title-line">YouTube</span>
+          <span class="title-line">视频</span>
           <span class="title-line accent">智能解析</span>
         </h1>
         <p class="subtitle">
@@ -97,7 +99,7 @@ const handleKeyPress = (e: KeyboardEvent) => {
             v-model="youtubeUrl"
             @keypress="handleKeyPress"
             type="text"
-            placeholder="粘贴 YouTube 视频链接..."
+            placeholder="粘贴 YouTube 或 Bilibili 视频链接..."
             class="url-input"
             :disabled="loading"
           />
