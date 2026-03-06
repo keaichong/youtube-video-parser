@@ -16,6 +16,7 @@ const isPlaying = ref(false)
 const loading = ref(true)
 const analyzing = ref(false)
 const error = ref('')
+const videoTitle = ref('视频解析')
 
 const videoUrl = ref('')
 const chapters = ref<Chapter[]>([])
@@ -34,6 +35,11 @@ const checkTaskStatus = async () => {
     const status = response.data
 
     if (status.status === 'completed') {
+      // 设置视频标题
+      if (status.video_info && status.video_info.title) {
+        videoTitle.value = status.video_info.title
+      }
+
       videoUrl.value = getVideoUrl(taskId)
       loading.value = false
 
@@ -42,12 +48,32 @@ const checkTaskStatus = async () => {
 
       // Load subtitles
       await loadSubtitles()
+    } else if (status.status === 'analyzed') {
+      // 已经分析完成，直接加载数据
+      if (status.video_info && status.video_info.title) {
+        videoTitle.value = status.video_info.title
+      }
+
+      videoUrl.value = getVideoUrl(taskId)
+      loading.value = false
+
+      // 直接从任务状态中获取章节数据
+      if (status.analysis) {
+        chapters.value = status.analysis
+      }
+
+      // Load subtitles
+      await loadSubtitles()
     } else if (status.status === 'failed') {
       error.value = status.message || '视频处理失败'
       loading.value = false
-    } else {
+    } else if (status.status === 'processing') {
       // Still processing, check again
       setTimeout(checkTaskStatus, 2000)
+    } else {
+      // Unknown status, stop checking
+      error.value = `未知状态: ${status.status}`
+      loading.value = false
     }
   } catch (err: any) {
     error.value = err.response?.data?.error || '获取视频状态失败'
@@ -226,7 +252,7 @@ const goBack = () => {
           返回
         </button>
         <div class="header-title">
-          <h1>视频解析</h1>
+          <h1>{{ videoTitle }}</h1>
           <span v-if="analyzing" class="analyzing-badge">
             <span class="pulse"></span>
             AI 分析中...
@@ -301,44 +327,6 @@ const goBack = () => {
 
         <!-- Right side: Transcript + Chat -->
         <div class="right-panel">
-          <div class="panel-header">
-            <h2>
-              <svg class="panel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-              </svg>
-              章节导航
-            </h2>
-            <span class="chapter-count">{{ chapters.length }} 个章节</span>
-          </div>
-
-          <div ref="chapterListRef" class="chapter-list">
-            <div
-              v-for="(chapter, index) in chapters"
-              :key="index"
-              :class="['chapter-item', { active: index === activeChapterIndex }]"
-              @click="jumpToChapter(chapter)"
-            >
-              <div class="chapter-number">{{ index + 1 }}</div>
-              <div class="chapter-content">
-                <h3 class="chapter-title">{{ chapter.title }}</h3>
-                <p class="chapter-time">{{ chapter.start_time }} - {{ chapter.end_time }}</p>
-                <p class="chapter-summary">{{ chapter.summary }}</p>
-                <div class="chapter-keywords">
-                  <span v-for="keyword in chapter.keywords" :key="keyword" class="keyword-tag">
-                    {{ keyword }}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div v-if="chapters.length === 0 && !analyzing" class="empty-state">
-              <p>暂无章节信息</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Right side: Transcript + Chat -->
-        <div class="right-panel">
           <!-- Transcript -->
           <div class="transcript-panel">
             <div class="panel-header">
@@ -368,7 +356,7 @@ const goBack = () => {
             </div>
           </div>
 
-          <!-- Chat panel - placeholder for now -->
+          <!-- Chat panel -->
           <div class="chat-panel">
             <div class="panel-header">
               <h2>
@@ -494,7 +482,7 @@ const goBack = () => {
   display: flex;
   align-items: center;
   gap: 1.5rem;
-  padding: 1.5rem 2rem;
+  padding: 0.75rem 1.5rem;
   background: rgba(255, 255, 255, 0.03);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -575,22 +563,26 @@ const goBack = () => {
 
 /* Video section */
 .video-wrapper {
+  flex: 1;
   background: #000000;
   border-radius: 12px;
   overflow: hidden;
-  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .video-player {
   width: 100%;
+  height: 100%;
   display: block;
   background: #000000;
+  object-fit: contain;
 }
 
 .progress-bar {
   height: 4px;
   background: rgba(255, 255, 255, 0.1);
-  margin-top: 0.5rem;
   border-radius: 2px;
   overflow: hidden;
 }
@@ -604,7 +596,7 @@ const goBack = () => {
 /* Content section */
 .content-section {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 3fr 2fr;
   gap: 1.5rem;
   padding: 1.5rem;
   flex: 1;
@@ -661,7 +653,7 @@ const goBack = () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.5rem;
+  padding: 1rem 1.5rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -669,7 +661,7 @@ const goBack = () => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 1.125rem;
+  font-size: 1rem;
   font-weight: 600;
   margin: 0;
 }
@@ -784,6 +776,9 @@ const goBack = () => {
 }
 
 .subtitle-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
   padding: 1rem;
   background: rgba(255, 255, 255, 0.02);
   border-left: 3px solid transparent;
@@ -803,22 +798,27 @@ const goBack = () => {
 }
 
 .subtitle-time {
-  font-size: 0.75rem;
+  flex-shrink: 0;
+  width: 60px;
+  font-size: 0.7rem;
   color: rgba(255, 255, 255, 0.5);
   font-weight: 600;
-  display: block;
-  margin-bottom: 0.5rem;
 }
 
 .subtitle-text {
-  font-size: 0.9rem;
+  flex: 1;
+  font-size: 0.85rem;
   color: rgba(255, 255, 255, 0.9);
   line-height: 1.6;
   margin: 0;
 }
 
+.subtitle-item.active .subtitle-time {
+  color: #fbbf24;
+}
+
 .subtitle-item.active .subtitle-text {
-  color: #ffffff;
+  color: #fbbf24;
   font-weight: 500;
 }
 
