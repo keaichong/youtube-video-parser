@@ -1,7 +1,22 @@
 import yt_dlp
 import os
 import re
+import json
 from .tencent_asr import process_video_with_asr
+
+
+def load_auth_config():
+    """
+    加载认证配置文件
+
+    Returns:
+        dict: 认证配置
+    """
+    config_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'config', 'auth.json')
+    if os.path.exists(config_path):
+        with open(config_path, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    return {}
 
 
 def detect_platform(url):
@@ -55,7 +70,7 @@ def download_video(url, output_folder, task_id, tencent_secret_id=None, tencent_
             'writeautomaticsub': True,
             'subtitleslangs': ['zh-Hans', 'zh-CN', 'zh', 'en'],
             'subtitlesformat': 'srt',
-            'skip_download': False,
+            'skip_download': True,  # 默认不下载视频，只下载字幕
             'quiet': False,
             'no_warnings': False,
         }
@@ -73,7 +88,30 @@ def download_video(url, output_folder, task_id, tencent_secret_id=None, tencent_
             # Bilibili 需要合并音视频流
             ydl_opts['format'] = 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best'
 
-        # 下载视频和字幕
+            # 加载 Bilibili 认证信息
+            auth_config = load_auth_config()
+            bilibili_auth = auth_config.get('bilibili', {})
+
+            if bilibili_auth.get('SESSDATA'):
+                # 使用 cookies 认证
+                ydl_opts['cookiefile'] = None  # 不使用文件
+                # 直接设置 cookies
+                import http.cookiejar
+                cookie_jar = http.cookiejar.CookieJar()
+                cookie = http.cookiejar.Cookie(
+                    version=0, name='SESSDATA', value=bilibili_auth['SESSDATA'],
+                    port=None, port_specified=False,
+                    domain='.bilibili.com', domain_specified=True, domain_initial_dot=True,
+                    path='/', path_specified=True,
+                    secure=False, expires=None, discard=True,
+                    comment=None, comment_url=None, rest={}, rfc2109=False
+                )
+                cookie_jar.set_cookie(cookie)
+                ydl_opts['cookiejar'] = cookie_jar
+                print("使用 Bilibili SESSDATA 认证")
+
+        # 第一步：先尝试只下载字幕
+        print("尝试下载字幕...")
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=True)
 
@@ -83,6 +121,7 @@ def download_video(url, output_folder, task_id, tencent_secret_id=None, tencent_
                 'uploader': info.get('uploader', ''),
                 'description': info.get('description', ''),
                 'thumbnail': info.get('thumbnail', ''),
+                'url': url,  # 保存原始 URL 用于前端播放
             }
 
         # 查找下载的字幕文件
@@ -90,7 +129,7 @@ def download_video(url, output_folder, task_id, tencent_secret_id=None, tencent_
 
         # Bilibili 通常没有传统字幕，只有弹幕
         if platform == 'bilibili':
-            print("Bilibili 视频通常没有传统字幕，将使用 ASR 生成字幕")
+            print("Bilibili 视频通常没有传统字幕")
         else:
             # 尝试查找 YouTube 字幕
             for lang in ['zh-Hans', 'zh-CN', 'zh', 'en']:
@@ -103,14 +142,28 @@ def download_video(url, output_folder, task_id, tencent_secret_id=None, tencent_
                     print(f"找到字幕文件: {lang}")
                     break
 
-        # 如果没有找到字幕，尝试使用腾讯云 ASR
+        # 如果没有找到字幕，需要下载视频并使用 ASR
         if not subtitle_found:
-            print("未找到字幕文件，尝试使用腾讯云 ASR 生成字幕...")
+            print("未找到字幕文件，需要下载视频并使用 ASR 生成字幕...")
 
             if not tencent_secret_id or not tencent_secret_key:
                 return {
                     'success': False,
                     'error': '未找到字幕文件，且未配置腾讯云 ASR（需要 TENCENT_SECRET_ID 和 TENCENT_SECRET_KEY）'
+                }
+
+            # 重新配置 yt-dlp 下载视频
+            ydl_opts['skip_download'] = False
+
+            print("正在下载视频...")
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                ydl.download([url])
+
+            # 检查视频文件是否存在
+            if not os.path.exists(video_path):
+                return {
+                    'success': False,
+                    'error': '视频下载失败'
                 }
 
             # 使用 ASR 生成字幕
@@ -133,8 +186,9 @@ def download_video(url, output_folder, task_id, tencent_secret_id=None, tencent_
         return {
             'success': True,
             'video_info': video_info,
-            'video_path': video_path,
-            'subtitle_path': subtitle_path
+            'video_path': video_path if os.path.exists(video_path) else None,
+            'subtitle_path': subtitle_path,
+            'has_video': os.path.exists(video_path)  # 标记是否下载了视频
         }
 
     except Exception as e:
