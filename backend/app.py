@@ -160,10 +160,24 @@ def get_subtitles(task_id):
             start_seconds = sub.start.hours * 3600 + sub.start.minutes * 60 + sub.start.seconds + sub.start.milliseconds / 1000
             end_seconds = sub.end.hours * 3600 + sub.end.minutes * 60 + sub.end.seconds + sub.end.milliseconds / 1000
 
+            # 清理字幕文本
+            text = sub.text.replace('\n', ' ').strip()
+
+            # 过滤无效字幕：
+            # 1. 文本为空
+            # 2. 包含无效格式（如 [0:0.000,0:49.）
+            # 3. 时间异常（开始时间 >= 结束时间）
+            if not text:
+                continue
+            if '[' in text and ':' in text and '.' in text and text.count(':') > 2:
+                continue
+            if start_seconds >= end_seconds:
+                continue
+
             subtitle_data.append({
                 'start': start_seconds,
                 'end': end_seconds,
-                'text': sub.text.replace('\n', ' ')
+                'text': text
             })
 
         return jsonify(subtitle_data), 200
